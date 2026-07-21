@@ -1,13 +1,16 @@
-# Basic Level 1 RAG (No Memory)
+# Level 3 Agentic RAG
 
-This is a minimal Level 2 RAG pipeline:
+This is a local agentic RAG pipeline:
 
 1. Split documents into chunks and embed them locally.
-2. Store and semantically retrieve chunks with ChromaDB.
-3. Send the retrieved context and in-session conversation history to your local Ollama LLM.
+2. Plan one or more sub-queries and choose semantic and/or keyword retrieval.
+3. Retrieve from ChromaDB, score evidence, and retry weak semantic retrieval with a corrected query.
+4. Draft an answer, review it against the retrieved context, and correct unsupported claims.
+5. Save agent runs and optional user feedback to `logs/agent_runs.jsonl`.
 
 Document embeddings persist in ChromaDB. Conversation memory exists only while the
-application runs and is discarded on exit.
+application runs and is discarded on exit. Agent logs persist locally for inspection
+and future refinement; they are not used to train the model automatically.
 
 ## Run
 
@@ -20,7 +23,7 @@ pip install -r requirements.txt
 Put `.txt`, `.md`, or `.pdf` files under `data/`, then build the index and chat:
 
 ```bash
-python ingest.py
+python3 ingest.py
 python3 app.py
 ```
 

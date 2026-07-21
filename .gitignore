@@ -1,4 +1,5 @@
 __pycache__/
 .rag_index/
 .chroma/
+logs/
 ENV/

@@ -1,4 +1,4 @@
-"""Build the Level 2 ChromaDB vector database from files in ./data."""
+"""Build the Level 3 agentic RAG ChromaDB vector database from files in ./data."""
 
 from __future__ import annotations
 
