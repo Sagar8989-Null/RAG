@@ -1,12 +1,13 @@
 # Basic Level 1 RAG (No Memory)
 
-This is intentionally a minimal RAG pipeline:
+This is a minimal Level 2 RAG pipeline:
 
 1. Split documents into chunks and embed them locally.
-2. Retrieve the three most relevant chunks for each question.
-3. Send only that question and context to your local Ollama LLM.
+2. Store and semantically retrieve chunks with ChromaDB.
+3. Send the retrieved context and in-session conversation history to your local Ollama LLM.
 
-There is no chat history, session, database of messages, or memory. Every question is independent.
+Document embeddings persist in ChromaDB. Conversation memory exists only while the
+application runs and is discarded on exit.
 
 ## Run
 

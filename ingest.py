@@ -1,17 +1,18 @@
-"""Build a tiny persistent vector index from files in ./data."""
+"""Build the Level 2 ChromaDB vector database from files in ./data."""
 
 from __future__ import annotations
 
-import json
 import os
 from pathlib import Path
 
-import numpy as np
+import chromadb
 from ollama import Client
 from pypdf import PdfReader
+from chromadb.errors import NotFoundError
 
 DATA_DIR = Path("data")
-INDEX_DIR = Path(".rag_index")
+CHROMA_DIR = ".chroma"
+COLLECTION_NAME = "documents"
 EMBEDDING_MODEL = os.getenv("OLLAMA_EMBEDDING_MODEL", "all-minilm:l6-v2")
 CHUNK_SIZE = 700
 CHUNK_OVERLAP = 100
@@ -37,10 +38,10 @@ def main() -> None:
         raise SystemExit("Create a data/ folder and add .txt, .md, or .pdf documents first.")
 
     documents = [p for p in DATA_DIR.rglob("*") if p.suffix.lower() in {".txt", ".md", ".pdf"}]
-    chunks: list[dict[str, str]] = []
+    chunks: list[dict[str, object]] = []
     for document in documents:
         for number, text in enumerate(chunk_text(read_document(document))):
-            chunks.append({"source": str(document), "chunk": str(number), "text": text})
+            chunks.append({"source": str(document), "chunk": number, "text": text})
 
     if not chunks:
         raise SystemExit("No readable .txt, .md, or .pdf content found in data/.")
@@ -48,14 +49,26 @@ def main() -> None:
     print(f"Embedding {len(chunks)} chunks from {len(documents)} document(s)...")
     client = Client(host=os.getenv("OLLAMA_HOST", "http://localhost:11434"))
     response = client.embed(model=EMBEDDING_MODEL, input=[item["text"] for item in chunks])
-    vectors = np.asarray(response["embeddings"], dtype=np.float32)
-    vectors /= np.linalg.norm(vectors, axis=1, keepdims=True)
+    database = chromadb.PersistentClient(path=CHROMA_DIR)
+    
+    # try:
+    #     database.delete_collection(COLLECTION_NAME)
+    # except ValueError:
+    #     pass
 
-    INDEX_DIR.mkdir(exist_ok=True)
-    np.save(INDEX_DIR / "vectors.npy", np.asarray(vectors, dtype=np.float32))
-    (INDEX_DIR / "chunks.json").write_text(json.dumps(chunks, ensure_ascii=False, indent=2), encoding="utf-8")
-    (INDEX_DIR / "config.json").write_text(json.dumps({"embedding_model": EMBEDDING_MODEL}), encoding="utf-8")
-    print(f"Index saved to {INDEX_DIR}/")
+    try:
+        database.delete_collection(COLLECTION_NAME)
+    except NotFoundError:
+        print(f"Collection '{COLLECTION_NAME}' does not exist, creating it.")
+    
+    collection = database.create_collection(COLLECTION_NAME)
+    collection.add(
+        ids=[f"chunk-{number}" for number in range(len(chunks))],
+        documents=[str(item["text"]) for item in chunks],
+        metadatas=[{"source": str(item["source"]), "chunk": int(item["chunk"])} for item in chunks],
+        embeddings=response["embeddings"],
+    )
+    print(f"Vector database saved to {CHROMA_DIR}/")
 
 
 if __name__ == "__main__":
